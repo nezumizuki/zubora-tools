@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>靴ペロ人ハイマキ</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; background: #1e1f24; color: #eee;
+    font-family: "Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif;
+    display: flex; justify-content: center; user-select: none; -webkit-user-select: none;
+  }
+  main { width: 100%; max-width: 480px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  h1 { margin: 4px 0 0; font-size: 26px; text-align: center; color: #f2c14e; letter-spacing: 2px; }
+  .sub { text-align: center; font-size: 12px; color: #999; margin: 0; }
+  .hud { display: flex; justify-content: space-between; font-weight: bold; font-size: 18px;
+         background: #2a2b31; border: 1px solid #3a3c44; border-radius: 10px; padding: 8px 14px; }
+  .hud .combo { color: #ff8fb1; }
+  .timebar { height: 8px; background: #2a2b31; border-radius: 4px; overflow: hidden; }
+  .timebar div { height: 100%; width: 100%; background: linear-gradient(90deg, #4ade80, #f2c14e); transition: width .1s linear; }
+
+  .field { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .cell {
+    aspect-ratio: 1; border-radius: 50%; position: relative; overflow: hidden; cursor: pointer;
+    background: radial-gradient(ellipse at 50% 70%, #111 0 45%, #3a2d22 46% 60%, #2a2b31 61%);
+  }
+  .item {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(40px, 15vw, 66px); transform: translateY(110%); transition: transform .12s ease-out;
+    pointer-events: none;
+  }
+  .cell.up .item { transform: translateY(0); }
+  .item.gold { filter: sepia(1) saturate(6) hue-rotate(5deg) brightness(1.15) drop-shadow(0 0 8px #ffd54a); }
+  .cell.hit { animation: hit .25s; }
+  .cell.bad { animation: bad .3s; }
+  @keyframes hit { 50% { background: radial-gradient(circle, #ff8fb1aa, #2a2b31 70%); } }
+  @keyframes bad { 0%,100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+  .pop { position: absolute; font-weight: bold; font-size: 20px; pointer-events: none; z-index: 5;
+         animation: pop .7s forwards; text-shadow: 0 2px 4px #000; white-space: nowrap; }
+  @keyframes pop { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -50px); } }
+
+  .haimaki { display: flex; align-items: center; gap: 10px; background: #2a2b31; border: 1px solid #3a3c44;
+             border-radius: 12px; padding: 8px 12px; }
+  .haimaki svg { width: 72px; height: 72px; flex: none; }
+  .tongue { transform-origin: 50px 66px; transform: scaleY(0); transition: transform .08s; }
+  .licking .tongue { transform: scaleY(1); }
+  .say { font-size: 15px; line-height: 1.5; min-height: 2.6em; display: flex; align-items: center; }
+
+  .overlay { position: fixed; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .overlay[hidden] { display: none; }
+  .card { background: #2a2b31; border: 1px solid #f2c14e; border-radius: 14px; padding: 22px 20px; max-width: 400px; width: 100%; text-align: center; }
+  .card h2 { margin: 0 0 8px; color: #f2c14e; }
+  .card p { margin: 6px 0; line-height: 1.7; font-size: 14px; }
+  .rule { text-align: left; background: #1e1f24; border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.9; margin: 12px 0; }
+  .big { font-size: 44px; font-weight: bold; color: #ff8fb1; margin: 4px 0; }
+  .rank { font-size: 22px; font-weight: bold; color: #f2c14e; }
+  .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  button { padding: 11px 18px; border-radius: 10px; border: none; font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; }
+  .go { background: #f2c14e; color: #222; }
+  .x { background: #000; color: #fff; border: 1px solid #555; }
+  .best { font-size: 12px; color: #999; }
+</style>
+</head>
+<body>
+<main>
+  <h1>靴ペロ人ハイマキ</h1>
+  <p class="sub">出てきた靴を、すかさずペロれ。</p>
+
+  <div class="hud">
+    <span>SCORE <span id="score">0</span></span>
+    <span class="combo"><span id="combo">0</span> COMBO</span>
+    <span>⏱ <span id="time">30</span></span>
+  </div>
+  <div class="timebar"><div id="bar"></div></div>
+
+  <div class="field" id="field"></div>
+
+  <div class="haimaki" id="haimaki">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="#f6d7b8" stroke="#3a2d22" stroke-width="3"/>
+      <path d="M10 40 Q50 0 90 40 Q80 20 50 18 Q20 20 10 40Z" fill="#3a2d22"/>
+      <ellipse cx="35" cy="46" rx="5" ry="7" fill="#222"/>
+      <ellipse cx="65" cy="46" rx="5" ry="7" fill="#222"/>
+      <ellipse cx="24" cy="58" rx="7" ry="4" fill="#ff8fb1" opacity=".6"/>
+      <ellipse cx="76" cy="58" rx="7" ry="4" fill="#ff8fb1" opacity=".6"/>
+      <path d="M36 64 Q50 72 64 64" fill="none" stroke="#3a2d22" stroke-width="3" stroke-linecap="round"/>
+      <path class="tongue" d="M42 66 Q42 92 50 92 Q58 92 58 66Z" fill="#ff5c8a" stroke="#c23a63" stroke-width="2"/>
+    </svg>
+    <div class="say" id="say">「靴…靴はまだですか…？」</div>
+  </div>
+  <p class="best">自己ベスト：<span id="best">0</span></p>
+</main>
+
+<div class="overlay" id="start">
+  <div class="card">
+    <h2>👅 靴ペロ人ハイマキ</h2>
+    <p>穴から出てくる靴をタップしてペロろう。<br>制限時間は30秒！</p>
+    <div class="rule">
+      👟👞🥿👢👠 ふつうの靴 … <b>+10</b><br>
+      ✨<span style="filter:sepia(1) saturate(6) brightness(1.15)">👞</span> 金の靴 … <b>+50</b><br>
+      🪤 ねずみとり … <b>−30</b>（コンボも消える）<br>
+      🧦 くさい靴下 … <b>−20</b>（コンボも消える）<br>
+      ペロり逃すとコンボが切れる。5コンボごとに得点アップ！
+    </div>
+    <div class="btns"><button class="go" id="startBtn">ペロ開始</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <div class="card">
+    <h2>しゅうりょう</h2>
+    <div class="big" id="rScore">0</div>
+    <p>最大 <b id="rCombo">0</b> コンボ ／ ペロ回数 <b id="rLicks">0</b></p>
+    <p class="rank" id="rRank"></p>
+    <p id="rComment"></p>
+    <p id="rNew" style="color:#4ade80;font-weight:bold" hidden>🎉 自己ベスト更新！</p>
+    <div class="btns">
+      <button class="go" id="retryBtn">もう一回ペロる</button>
+      <button class="x" id="shareBtn">𝕏 でシェア</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const GAME_TIME = 30;
+  const SHOES = ['👟', '👞', '🥿', '👢', '👠'];
+  const LINES_HIT = ['「ペロッ」', '「いい革ですね…」', '「ありがとうございます！」', '「光栄です！！」', '「この靴、一生ついていきます」', '「味が深い…」', '「靴底までいけます」'];
+  const LINES_GOLD = ['「き、金の靴…！！」', '「家宝にします」', '「これが…頂点の味…」'];
+  const LINES_BAD = ['「いってぇ！！」', '「これは靴じゃない…」', '「くさっ…でも嫌いじゃない」'];
+  const LINES_MISS = ['「あっ、靴が行ってしまう…」', '「待って！まだペロってない！」'];
+  const RANKS = [
+    [0,    'ペロ未遂',         '靴を前にして、ためらってしまった。'],
+    [100,  '靴ペロ見習い',     'まだ舌がかたい。'],
+    [250,  '一般靴ペロ人',     'ふつうにペロれている。ふつうに。'],
+    [400,  '熟練の靴ペロ人',   '靴の産地がわかるようになってきた。'],
+    [550,  '靴ペロ師範代',     '弟子をとってもいい頃。'],
+    [700,  '靴ペロ人間国宝',   'その舌は、もはや文化財。'],
+    [850,  '伝説の靴ペロ人ハイマキ', 'すべての靴がハイマキにひれ伏した。'],
+  ];
+
+  const $ = id => document.getElementById(id);
+  const field = $('field');
+  const cells = [];
+  for (let i = 0; i < 9; i++) {
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.innerHTML = '<div class="item"></div>';
+    c.addEventListener('pointerdown', e => { e.preventDefault(); tap(i, e); });
+    field.appendChild(c);
+    cells.push({ el: c, item: c.firstChild, kind: null, timer: 0 });
+  }
+
+  let score, combo, maxCombo, licks, timeLeft, running = false, spawnTimer, tickTimer, startAt;
+  let best = Number(localStorage.getItem('haimaki-best') || 0);
+  $('best').textContent = best;
+
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function say(t) { $('say').textContent = t; }
+  function lick() {
+    const h = $('haimaki');
+    h.classList.add('licking');
+    clearTimeout(lick.t);
+    lick.t = setTimeout(() => h.classList.remove('licking'), 160);
+  }
+  function pop(cell, text, color) {
+    const r = cell.el.getBoundingClientRect();
+    const p = document.createElement('div');
+    p.className = 'pop';
+    p.textContent = text;
+    p.style.color = color;
+    p.style.left = (r.left + r.width / 2 + scrollX) + 'px';
+    p.style.top = (r.top + r.height * 0.2 + scrollY) + 'px';
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 700);
+  }
+  function hud() {
+    $('score').textContent = score;
+    $('combo').textContent = combo;
+    $('time').textContent = Math.ceil(timeLeft);
+    $('bar').style.width = (timeLeft / GAME_TIME * 100) + '%';
+  }
+  const mult = () => 1 + Math.floor(combo / 5) * 0.5;
+
+  function hide(i) {
+    const c = cells[i];
+    clearTimeout(c.timer);
+    c.el.classList.remove('up');
+    c.kind = null;
+  }
+
+  function spawn() {
+    if (!running) return;
+    const progress = 1 - timeLeft / GAME_TIME;          // 0 → 1
+    const free = cells.map((c, i) => c.kind ? -1 : i).filter(i => i >= 0);
+    if (free.length) {
+      const i = pick(free), c = cells[i];
+      const r = Math.random();
+      let kind, emoji;
+      if (r < 0.08) { kind = 'gold'; emoji = '👞'; }
+      else if (r < 0.08 + 0.10 + progress * 0.08) { kind = 'trap'; emoji = '🪤'; }
+      else if (r < 0.26 + progress * 0.14) { kind = 'sock'; emoji = '🧦'; }
+      else { kind = 'shoe'; emoji = pick(SHOES); }
+      c.kind = kind;
+      c.item.textContent = emoji;
+      c.item.className = 'item' + (kind === 'gold' ? ' gold' : '');
+      c.el.classList.add('up');
+      const life = (kind === 'gold' ? 650 : 1050) - progress * 450;
+      c.timer = setTimeout(() => {
+        if (c.kind === 'shoe' || c.kind === 'gold') {
+          if (combo > 0) say(pick(LINES_MISS));
+          combo = 0; hud();
+        }
+        hide(i);
+      }, life);
+    }
+    const next = 620 - progress * 360 + Math.random() * 200;
+    spawnTimer = setTimeout(spawn, next);
+  }
+
+  function tap(i) {
+    if (!running) return;
+    const c = cells[i];
+    if (!c.kind) return;
+    const kind = c.kind;
+    hide(i);
+    if (kind === 'shoe' || kind === 'gold') {
+      combo++; licks++;
+      maxCombo = Math.max(maxCombo, combo);
+      const pts = Math.round((kind === 'gold' ? 50 : 10) * mult());
+      score += pts;
+      pop(c, (kind === 'gold' ? '✨ペロロッ +' : 'ペロッ +') + pts, kind === 'gold' ? '#ffd54a' : '#ff8fb1');
+      say(kind === 'gold' ? pick(LINES_GOLD) : (combo % 5 === 0 ? `「${combo}コンボ！舌が止まらない！」` : pick(LINES_HIT)));
+      c.el.classList.remove('hit'); void c.el.offsetWidth; c.el.classList.add('hit');
+      lick();
+    } else {
+      const pts = kind === 'trap' ? 30 : 20;
+      score = Math.max(0, score - pts);
+      combo = 0;
+      pop(c, '−' + pts, '#7aa2ff');
+      say(pick(LINES_BAD));
+      c.el.classList.remove('bad'); void c.el.offsetWidth; c.el.classList.add('bad');
+    }
+    hud();
+  }
+
+  function start() {
+    score = 0; combo = 0; maxCombo = 0; licks = 0; timeLeft = GAME_TIME;
+    cells.forEach((_, i) => hide(i));
+    $('start').hidden = true; $('result').hidden = true;
+    say('「よろしくお願いします！！」');
+    hud();
+    running = true;
+    startAt = performance.now();
+    spawnTimer = setTimeout(spawn, 500);
+    tickTimer = setInterval(() => {
+      timeLeft = Math.max(0, GAME_TIME - (performance.now() - startAt) / 1000);
+      hud();
+      if (timeLeft <= 0) end();
+    }, 100);
+  }
+
+  function end() {
+    running = false;
+    clearTimeout(spawnTimer); clearInterval(tickTimer);
+    cells.forEach((_, i) => hide(i));
+    let rank = RANKS[0];
+    for (const r of RANKS) if (score >= r[0]) rank = r;
+    $('rScore').textContent = score;
+    $('rCombo').textContent = maxCombo;
+    $('rLicks').textContent = licks;
+    $('rRank').textContent = '称号：' + rank[1];
+    $('rComment').textContent = rank[2];
+    const isNew = score > best;
+    $('rNew').hidden = !isNew;
+    if (isNew) { best = score; localStorage.setItem('haimaki-best', best); $('best').textContent = best; }
+    say('「…ごちそうさまでした」');
+    end.rank = rank[1];
+    $('result').hidden = false;
+  }
+
+  function share() {
+    const text = `靴ペロ人ハイマキで ${score}点！（最大${maxCombo}コンボ）\n称号：${end.rank}\n#靴ペロ人ハイマキ\n`;
+    const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(location.href);
+    window.open(url, '_blank');
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('retryBtn').addEventListener('click', start);
+  $('shareBtn').addEventListener('click', share);
+})();
+</script>
+</body>
+</html>
