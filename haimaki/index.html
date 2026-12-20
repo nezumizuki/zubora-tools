@@ -43,9 +43,11 @@
 
   .haimaki { display: flex; align-items: center; gap: 10px; background: #2a2b31; border: 1px solid #3a3c44;
              border-radius: 12px; padding: 8px 12px; }
-  .haimaki svg { width: 72px; height: 72px; flex: none; }
-  .tongue { transform-origin: 50px 66px; transform: scaleY(0); transition: transform .08s; }
-  .licking .tongue { transform: scaleY(1); }
+  .face { width: 96px; height: 110px; flex: none; border-radius: 10px; overflow: hidden; background: #f4f0fa; }
+  .face img { width: 190%; height: auto; margin-left: -45%; display: block; }
+  .licking .face { animation: bounce .2s; }
+  @keyframes bounce { 50% { transform: scale(1.08) rotate(-3deg); } }
+  .portrait { height: 200px; display: block; margin: 0 auto 6px; border-radius: 12px; background: #f4f0fa; }
   .say { font-size: 15px; line-height: 1.5; min-height: 2.6em; display: flex; align-items: center; }
 
   .overlay { position: fixed; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
@@ -78,16 +80,7 @@
   <div class="field" id="field"></div>
 
   <div class="haimaki" id="haimaki">
-    <svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="44" fill="#f6d7b8" stroke="#3a2d22" stroke-width="3"/>
-      <path d="M10 40 Q50 0 90 40 Q80 20 50 18 Q20 20 10 40Z" fill="#3a2d22"/>
-      <ellipse cx="35" cy="46" rx="5" ry="7" fill="#222"/>
-      <ellipse cx="65" cy="46" rx="5" ry="7" fill="#222"/>
-      <ellipse cx="24" cy="58" rx="7" ry="4" fill="#ff8fb1" opacity=".6"/>
-      <ellipse cx="76" cy="58" rx="7" ry="4" fill="#ff8fb1" opacity=".6"/>
-      <path d="M36 64 Q50 72 64 64" fill="none" stroke="#3a2d22" stroke-width="3" stroke-linecap="round"/>
-      <path class="tongue" d="M42 66 Q42 92 50 92 Q58 92 58 66Z" fill="#ff5c8a" stroke="#c23a63" stroke-width="2"/>
-    </svg>
+    <div class="face"><img id="hImg" src="img/ase.webp" alt="ハイマキ"></div>
     <div class="say" id="say">「靴…靴はまだですか…？」</div>
   </div>
   <p class="best">自己ベスト：<span id="best">0</span></p>
@@ -95,6 +88,7 @@
 
 <div class="overlay" id="start">
   <div class="card">
+    <img class="portrait" src="img/eat.webp" alt="ハイマキ">
     <h2>👅 靴ペロ人ハイマキ</h2>
     <p>穴から出てくる靴をタップしてペロろう。<br>制限時間は30秒！</p>
     <div class="rule">
@@ -110,6 +104,7 @@
 
 <div class="overlay" id="result" hidden>
   <div class="card">
+    <img class="portrait" id="rImg" src="img/doya.webp" alt="ハイマキ">
     <h2>しゅうりょう</h2>
     <div class="big" id="rScore">0</div>
     <p>最大 <b id="rCombo">0</b> コンボ ／ ペロ回数 <b id="rLicks">0</b></p>
@@ -159,11 +154,18 @@
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function say(t) { $('say').textContent = t; }
+  const IMG = { eat: 'img/eat.webp', doya: 'img/doya.webp', ase: 'img/ase.webp' };
+  Object.values(IMG).forEach(u => { const i = new Image(); i.src = u; });
+  function face(k, ms) {
+    $('hImg').src = IMG[k];
+    clearTimeout(face.t);
+    if (ms) face.t = setTimeout(() => { $('hImg').src = IMG.ase; }, ms);
+  }
   function lick() {
     const h = $('haimaki');
     h.classList.add('licking');
     clearTimeout(lick.t);
-    lick.t = setTimeout(() => h.classList.remove('licking'), 160);
+    lick.t = setTimeout(() => h.classList.remove('licking'), 200);
   }
   function pop(cell, text, color) {
     const r = cell.el.getBoundingClientRect();
@@ -235,7 +237,9 @@
       say(kind === 'gold' ? pick(LINES_GOLD) : (combo % 5 === 0 ? `「${combo}コンボ！舌が止まらない！」` : pick(LINES_HIT)));
       c.el.classList.remove('hit'); void c.el.offsetWidth; c.el.classList.add('hit');
       lick();
+      if (kind === 'gold' || combo % 5 === 0) face('doya', 900); else face('eat', 500);
     } else {
+      face('ase');
       const pts = kind === 'trap' ? 30 : 20;
       score = Math.max(0, score - pts);
       combo = 0;
@@ -251,6 +255,7 @@
     cells.forEach((_, i) => hide(i));
     $('start').hidden = true; $('result').hidden = true;
     say('「よろしくお願いします！！」');
+    face('ase');
     hud();
     running = true;
     startAt = performance.now();
@@ -277,6 +282,9 @@
     $('rNew').hidden = !isNew;
     if (isNew) { best = score; localStorage.setItem('haimaki-best', best); $('best').textContent = best; }
     say('「…ごちそうさまでした」');
+    const good = RANKS.indexOf(rank) >= 4;
+    $('rImg').src = good ? IMG.doya : IMG.ase;
+    face(good ? 'doya' : 'ase');
     end.rank = rank[1];
     $('result').hidden = false;
   }
